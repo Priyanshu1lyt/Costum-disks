@@ -14,24 +14,30 @@ public class DiscConfig {
     public static DiscConfig INSTANCE = new DiscConfig();
 
     // cooldowns (seconds)
-    public int thunderCooldownSeconds = 30;
-    public int effectCooldownSeconds = 45;
-    public int cageCooldownSeconds = 60;
-    public int healingCooldownSeconds = 45;
-    public int windCooldownSeconds = 35;
+    // The Netherite Throwing Disc has NO player cooldown (only durability), so every ability disc defaults to 0
+    // to match it. Raise these in config/abilitydiscs.json if you want a cooldown.
+    public int thunderCooldownSeconds = 0;
+    public int effectCooldownSeconds = 0;
+    public int cageCooldownSeconds = 0;
+    public int healingCooldownSeconds = 0;
+    public int windCooldownSeconds = 0;
 
     // throwing (all discs are thrown boomerang-style)
-    /** Blocks per tick while flying out (20 ticks = 1 second). */
+    // Defaults below are the Netherite Throwing Disc values read from the Throwing Discs mod (26.1) class files.
+    /** Blocks per tick while flying out (20 ticks = 1 second). Netherite: 1.1 */
     public double throwSpeed = 1.1;
-    /** Total flight distance in blocks before the disc turns back. */
-    public double throwRange = 28.0;
-    /** How many times the disc bounces off blocks before returning. */
-    public int maxRicochets = 3;
-    /** Max speed of the returning disc (blocks per tick). */
-    public double returnSpeed = 1.4;
-    public double returnAcceleration = 0.12;
-    /** Damage dealt to every living entity the disc passes through (0 = no damage). */
-    public float throwDamage = 4.0f;
+    /** Total flight distance in blocks before the disc turns back. Netherite tier range: 12 */
+    public double throwRange = 12.0;
+    /** How many times the disc bounces off blocks before returning. Netherite tier: 6 */
+    public int maxRicochets = 6;
+    /** Extra flight distance (blocks) granted by every ricochet. Netherite config: 4.0 */
+    public double ricochetDistanceBonus = 4.0;
+    /** Max speed of the returning disc (blocks per tick). Netherite config: 1.5 */
+    public double returnSpeed = 1.5;
+    /** Netherite config: 0.16 */
+    public double returnAcceleration = 0.16;
+    /** Damage dealt to every living entity the disc passes through (0 = no damage). Netherite tier: 8 */
+    public float throwDamage = 8.0f;
 
     // thunder
     public int thunderDurationSeconds = 4;
@@ -89,6 +95,7 @@ public class DiscConfig {
         throwSpeed = Math.max(0.3, Math.min(3.0, throwSpeed));
         throwRange = Math.max(4.0, Math.min(96.0, throwRange));
         maxRicochets = clamp(maxRicochets, 0, 8);
+        ricochetDistanceBonus = Math.max(0.0, Math.min(32.0, ricochetDistanceBonus));
         returnSpeed = Math.max(0.3, Math.min(3.0, returnSpeed));
         returnAcceleration = Math.max(0.01, Math.min(1.0, returnAcceleration));
         throwDamage = Math.max(0f, Math.min(40f, throwDamage));

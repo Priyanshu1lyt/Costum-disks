@@ -24,8 +24,9 @@ import java.util.List;
 
 /**
  * All ability logic. Runs only on the logical server.
- * impact(): called when a thrown disc hits something (Thunder, Cage, Wind).
- * caught(): called when the owner catches the returning disc (Effect, Healing).
+ * impact(): called when a thrown disc hits something. Every ability is applied to the VICTIM (the player that was
+ * hit), never to the thrower. Cage / Effect / Healing need a player hit; Thunder / Wind also fire on a block hit.
+ * caught(): legacy hook, no ability fires on catch any more.
  * Each method returns true if the ability fired.
  */
 public final class Abilities {
@@ -35,18 +36,15 @@ public final class Abilities {
                                  ServerPlayerEntity hitPlayer, Vec3d point) {
         return switch (t) {
             case THUNDER -> thunder(p, w, s, hitPlayer, point);
+            case EFFECT -> hitPlayer != null && hitPlayer != p && effect(p, hitPlayer);
             case CAGE -> cage(p, s, hitPlayer);
+            case HEALING -> hitPlayer != null && hitPlayer != p && healing(p, hitPlayer);
             case WIND -> wind(p, w, s, point);
-            default -> false;
         };
     }
 
     public static boolean caught(DiscType t, ServerPlayerEntity p, ServerWorld w) {
-        return switch (t) {
-            case EFFECT -> effect(p, w);
-            case HEALING -> healing(p, w);
-            default -> false;
-        };
+        return false;
     }
 
     private static void fail(ServerPlayerEntity p, String msg) {
@@ -82,16 +80,20 @@ public final class Abilities {
         return true;
     }
 
-    // ---- 2. EFFECT (on catch) ----------------------------------------------------------------------
-    private static boolean effect(ServerPlayerEntity p, ServerWorld w) {
+    // ---- 2. EFFECT (on player hit, applied to the victim) ------------------------------------------
+    private static boolean effect(ServerPlayerEntity owner, ServerPlayerEntity t) {
+        if (!DiscConfig.INSTANCE.affectOtherPlayers) return false;
+        ServerWorld tw = (ServerWorld) t.getEntityWorld();
         int ticks = DiscConfig.INSTANCE.effectDurationSeconds * 20;
-        apply(p, StatusEffects.SPEED, ticks, 1);
-        apply(p, StatusEffects.JUMP_BOOST, ticks, 1);
-        apply(p, StatusEffects.INVISIBILITY, ticks, 0);
-        sound(w, p.getX(), p.getY(), p.getZ(), SoundEvents.ENTITY_EVOKER_CAST_SPELL, 1.0f, 1.1f);
-        particles(w, ParticleTypes.WITCH, p.getX(), p.getY() + 1.0, p.getZ(), 30, 0.5, 0.8, 0.5, 0.05);
-        particles(w, ParticleTypes.END_ROD, p.getX(), p.getY() + 1.0, p.getZ(), 20, 0.4, 0.8, 0.4, 0.08);
-        ok(p, "Ultimate Effects! (" + DiscConfig.INSTANCE.effectDurationSeconds + "s)", Formatting.LIGHT_PURPLE);
+        // all three are applied in the same tick
+        apply(t, StatusEffects.SPEED, ticks, 1);
+        apply(t, StatusEffects.JUMP_BOOST, ticks, 1);
+        apply(t, StatusEffects.INVISIBILITY, ticks, 0);
+        sound(tw, t.getX(), t.getY(), t.getZ(), SoundEvents.ENTITY_EVOKER_CAST_SPELL, 1.0f, 1.1f);
+        particles(tw, ParticleTypes.WITCH, t.getX(), t.getY() + 1.0, t.getZ(), 30, 0.5, 0.8, 0.5, 0.05);
+        particles(tw, ParticleTypes.END_ROD, t.getX(), t.getY() + 1.0, t.getZ(), 20, 0.4, 0.8, 0.4, 0.08);
+        ok(owner, "Ultimate Effects on " + t.getName().getString() + " (" + DiscConfig.INSTANCE.effectDurationSeconds + "s)", Formatting.LIGHT_PURPLE);
+        t.sendMessage(Text.literal("Ultimate Effects! (" + DiscConfig.INSTANCE.effectDurationSeconds + "s)").formatted(Formatting.LIGHT_PURPLE), true);
         return true;
     }
 
@@ -118,18 +120,21 @@ public final class Abilities {
         return true;
     }
 
-    // ---- 4. HEALING (on catch) ---------------------------------------------------------------------
-    private static boolean healing(ServerPlayerEntity p, ServerWorld w) {
-        p.heal(DiscConfig.INSTANCE.healingAmount);
-        p.removeStatusEffect(StatusEffects.REGENERATION);
-        p.removeStatusEffect(StatusEffects.ABSORPTION);
-        p.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 5 * 20, 1));
-        p.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, 10 * 20, 0));
-        sound(w, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_BEACON_POWER_SELECT, 1.0f, 1.4f);
-        sound(w, p.getX(), p.getY(), p.getZ(), SoundEvents.ENTITY_PLAYER_LEVELUP, 0.8f, 1.2f);
-        particles(w, ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1.0, p.getZ(), 40, 0.5, 0.9, 0.5, 0.3);
-        particles(w, ParticleTypes.HAPPY_VILLAGER, p.getX(), p.getY() + 1.0, p.getZ(), 20, 0.6, 0.9, 0.6, 0.0);
-        ok(p, "Divine Recovery!", Formatting.GOLD);
+    // ---- 4. HEALING (on player hit, applied to the victim) -----------------------------------------
+    private static boolean healing(ServerPlayerEntity owner, ServerPlayerEntity t) {
+        if (!DiscConfig.INSTANCE.affectOtherPlayers) return false;
+        ServerWorld tw = (ServerWorld) t.getEntityWorld();
+        t.heal(DiscConfig.INSTANCE.healingAmount);
+        t.removeStatusEffect(StatusEffects.REGENERATION);
+        t.removeStatusEffect(StatusEffects.ABSORPTION);
+        t.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 5 * 20, 1));
+        t.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, 10 * 20, 0));
+        sound(tw, t.getX(), t.getY(), t.getZ(), SoundEvents.BLOCK_BEACON_POWER_SELECT, 1.0f, 1.4f);
+        sound(tw, t.getX(), t.getY(), t.getZ(), SoundEvents.ENTITY_PLAYER_LEVELUP, 0.8f, 1.2f);
+        particles(tw, ParticleTypes.TOTEM_OF_UNDYING, t.getX(), t.getY() + 1.0, t.getZ(), 40, 0.5, 0.9, 0.5, 0.3);
+        particles(tw, ParticleTypes.HAPPY_VILLAGER, t.getX(), t.getY() + 1.0, t.getZ(), 20, 0.6, 0.9, 0.6, 0.0);
+        ok(owner, "Divine Recovery on " + t.getName().getString(), Formatting.GOLD);
+        t.sendMessage(Text.literal("Divine Recovery!").formatted(Formatting.GOLD), true);
         return true;
     }
 

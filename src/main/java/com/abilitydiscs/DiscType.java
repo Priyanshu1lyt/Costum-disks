@@ -3,16 +3,17 @@ package com.abilitydiscs;
 import net.minecraft.text.Text;
 
 public enum DiscType {
-    THUNDER("thunder_disc", 0xFFE14A, 30, false),
-    EFFECT("effect_disc", 0xB45CFF, 45, true),
-    CAGE("cage_disc", 0xA05CFF, 60, false),
-    HEALING("healing_disc", 0xFFD34A, 45, true),
-    WIND("wind_disc", 0xBFE9FF, 35, false);
+    // cooldown 0 everywhere: the Netherite Throwing Disc has no player cooldown
+    THUNDER("thunder_disc", 0xFFE14A, 0, false),
+    EFFECT("effect_disc", 0xB45CFF, 0, false),
+    CAGE("cage_disc", 0xA05CFF, 0, false),
+    HEALING("healing_disc", 0xFFD34A, 0, false),
+    WIND("wind_disc", 0xBFE9FF, 0, false);
 
     public final String id;
     public final int color;
     public final int defaultCooldownSeconds;
-    /** true: ability fires when the owner catches the returning disc; false: when the disc hits something. */
+    /** Legacy: true would fire the ability when the owner catches the returning disc. All discs now fire on hit. */
     public final boolean triggersOnCatch;
 
     DiscType(String id, int color, int defaultCooldownSeconds, boolean triggersOnCatch) {
@@ -20,6 +21,11 @@ public enum DiscType {
         this.color = color;
         this.defaultCooldownSeconds = defaultCooldownSeconds;
         this.triggersOnCatch = triggersOnCatch;
+    }
+
+    /** Cage, Effect and Healing only fire when the disc actually hits another player (the victim gets the ability). */
+    public boolean requiresPlayerHit() {
+        return this == CAGE || this == EFFECT || this == HEALING;
     }
 
     public String itemKey() { return "item." + AbilityDiscsMod.MOD_ID + "." + id; }
