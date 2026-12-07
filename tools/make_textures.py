@@ -1,49 +1,127 @@
-"""Generates the five 16x16 disc textures (hand-designed glyphs on a shaded disc). Needs Pillow."""
-import math, os
+"""Writes the five 16x16 disc textures (the user's own pixel art, embedded as palette + rows). Needs Pillow."""
+import os
 from PIL import Image
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "src/main/resources/assets/abilitydiscs/textures/item")
 
-def hx(s): s = s.lstrip("#"); return tuple(int(s[i:i+2], 16) for i in (0, 2, 4)) + (255,)
-
-GLYPHS = {
- "thunder_disc": ["...###.","..##...",".##....",".#####.","...##..","..##...",".#....."],
- "effect_disc":  ["...#...","...#...","..###..","#######","..###..","...#...","...#..."],
- "cage_disc":    ["#######","#.#.#.#","#.#.#.#","#######","#.#.#.#","#.#.#.#","#######"],
- "healing_disc": ["..###..","..###..","#######","#######","#######","..###..","..###.."],
- "wind_disc":    ["..####.",".#....#",".....#.","#####..","..#....",".#.....","......."],
+# "." = transparent; every other char is looked up in that texture's palette (hex RRGGBBAA)
+TEXTURES = {
+ "thunder_disc": {
+  "palette": {"a": "554d22ff", "b": "28240fff", "c": "807742ff", "d": "9a8e4fff", "e": "5a532aff", "f": "6a6337ff"},
+  "rows": [
+   "................",
+   ".....aaaaaa.....",
+   "...bbccddddaa...",
+   "..bcdeefcccdda..",
+   "..bdceeefffcda..",
+   ".bcfccebbeffcda.",
+   ".bfefca..befcda.",
+   ".bfefa....bfcda.",
+   ".bfeea....befda.",
+   ".bfeeda..aeeeca.",
+   ".bceefdaacceeca.",
+   "..bceeeeffccda..",
+   "..bcceeeeefdca..",
+   "...bbccfffcbb...",
+   ".....bbbbbb.....",
+   "................",
+  ],
+ },
+ "effect_disc": {
+  "palette": {"a": "53254dff", "b": "271024ff", "c": "7e4577ff", "d": "96538eff", "e": "582d53ff", "f": "683a63ff"},
+  "rows": [
+   "................",
+   ".....aaaaaa.....",
+   "...bbccddddaa...",
+   "..bcdeefcccdda..",
+   "..bdceeefffcda..",
+   ".bcfccebbeffcda.",
+   ".bfefca..befcda.",
+   ".bfefa....bfcda.",
+   ".bfeea....befda.",
+   ".bfeeda..aeeeca.",
+   ".bceefdaacceeca.",
+   "..bceeeeffccda..",
+   "..bcceeeeefdca..",
+   "...bbccfffcbb...",
+   ".....bbbbbb.....",
+   "................",
+  ],
+ },
+ "cage_disc": {
+  "palette": {"a": "37254dff", "b": "191024ff", "c": "5b4575ff", "d": "6d528cff", "e": "3e2c52ff", "f": "4b3961ff"},
+  "rows": [
+   "................",
+   ".....aaaaaa.....",
+   "...bbccddddaa...",
+   "..bcdeefcccdda..",
+   "..bdceeefffcda..",
+   ".bcfccebbeffcda.",
+   ".bfefca..befcda.",
+   ".bfefa....bfcda.",
+   ".bfeea....befda.",
+   ".bfeeda..aeeeca.",
+   ".bceefdaacceeca.",
+   "..bceeeeffccda..",
+   "..bcceeeeefdca..",
+   "...bbccfffcbb...",
+   ".....bbbbbb.....",
+   "................",
+  ],
+ },
+ "healing_disc": {
+  "palette": {"a": "275230ff", "b": "112716ff", "c": "497c54ff", "d": "579564ff", "e": "2f5838ff", "f": "3d6746ff"},
+  "rows": [
+   "................",
+   ".....aaaaaa.....",
+   "...bbccddddaa...",
+   "..bcdeefcccdda..",
+   "..bdceeefffcda..",
+   ".bcfccebbeffcda.",
+   ".bfefca..befcda.",
+   ".bfefa....bfcda.",
+   ".bfeea....befda.",
+   ".bfeeda..aeeeca.",
+   ".bceefdaacceeca.",
+   "..bceeeeffccda..",
+   "..bcceeeeefdca..",
+   "...bbccfffcbb...",
+   ".....bbbbbb.....",
+   "................",
+  ],
+ },
+ "wind_disc": {
+  "palette": {"a": "384b55ff", "b": "192328ff", "c": "637680ff", "d": "778d9aff", "e": "42525aff", "f": "53626aff"},
+  "rows": [
+   "................",
+   ".....aaaaaa.....",
+   "...bbccddddaa...",
+   "..bcdeefcccdda..",
+   "..bdceeefffcda..",
+   ".bcfccebbeffcda.",
+   ".bfefca..befcda.",
+   ".bfefa....bfcda.",
+   ".bfeea....befda.",
+   ".bfeeda..aeeeca.",
+   ".bceefdaacceeca.",
+   "..bceeeeffccda..",
+   "..bcceeeeefdca..",
+   "...bbccfffcbb...",
+   ".....bbbbbb.....",
+   "................",
+  ],
+ },
 }
-# rim, body_light, body_dark, label, glyph
-PAL = {
- "thunder_disc": ("#10205f", "#4d9bff", "#1f4fd0", "#0c1640", "#ffe840"),
- "effect_disc":  ("#2e0f55", "#a35cff", "#5e22b8", "#1c0b3a", "#3df2ff"),
- "cage_disc":    ("#08080a", "#4a4a54", "#26262b", "#160c24", "#a05cff"),
- "healing_disc": ("#6b4a00", "#ffe27a", "#e0a800", "#0a4426", "#3dff8a"),
- "wind_disc":    ("#6f9bbd", "#ffffff", "#cfe6f5", "#8fc8ee", "#ffffff"),
-}
 
-def lerp(a, b, t): return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(4))
-
-def make(name):
-    rim, lo, hi, label, glyph = [hx(c) for c in PAL[name]]
+def make(name, data):
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     px = img.load()
-    for y in range(16):
-        for x in range(16):
-            d = math.hypot(x - 7.5, y - 7.5)
-            if d > 7.7: continue
-            if d > 6.6: px[x, y] = rim; continue
-            t = (x + y) / 30.0
-            c = lerp(lo, hi, t)
-            if d > 5.4 and x + y < 12:                 # top-left rim highlight
-                c = lerp(c, (255, 255, 255, 255), 0.35)
-            if d <= 5.2: c = label                      # label disc
-            px[x, y] = c
-    for gy, row in enumerate(GLYPHS[name]):
-        for gx, ch in enumerate(row):
-            if ch == "#": px[4 + gx, 4 + gy] = glyph
+    pal = {k: tuple(int(v[i:i+2], 16) for i in (0, 2, 4, 6)) for k, v in data["palette"].items()}
+    for y, row in enumerate(data["rows"]):
+        for x, ch in enumerate(row):
+            if ch != ".": px[x, y] = pal[ch]
     os.makedirs(OUT, exist_ok=True)
     img.save(os.path.join(OUT, name + ".png"))
 
-for n in GLYPHS: make(n)
+for n, d in TEXTURES.items(): make(n, d)
 print("textures written to", os.path.abspath(OUT))
