@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "abilitydiscs",
+  "version": "${version}",
+  "name": "Ability Discs",
+  "description": "Five server-authoritative ability discs: Thunder, Effect, Cage, Healing and Wind.",
+  "authors": ["Ability Discs"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.abilitydiscs.AbilityDiscsMod"],
+    "client": ["com.abilitydiscs.client.AbilityDiscsClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

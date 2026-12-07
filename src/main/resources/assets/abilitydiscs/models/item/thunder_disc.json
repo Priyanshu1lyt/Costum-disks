@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "abilitydiscs:item/thunder_disc"
+  }
+}
