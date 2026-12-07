@@ -41,8 +41,8 @@ import java.util.Set;
  * turns back after its range is used up (or the ricochets are spent) and flies back to the owner, who catches it
  * into the slot it was thrown from. All logic runs on the server; the client only renders it.
  *
- * Ability trigger: every ability fires on the first impact. Cage / Effect / Healing need a player hit and are
- * applied to the victim; Thunder / Wind also fire on a block hit or where the disc turns around.
+ * Ability trigger: Thunder / Cage / Wind fire on the first impact (Cage needs a player hit); Effect / Healing
+ * fire when the owner catches the disc.
  */
 public class ThrownDiscEntity extends ProjectileEntity {
     private static final TrackedData<Integer> DISC_TYPE =
@@ -184,8 +184,6 @@ public class ThrownDiscEntity extends ProjectileEntity {
             fireImpact(owner, w, s, null, clipEnd);
             if (ricochetsLeft > 0 && distanceLeft > 0.5) {
                 ricochetsLeft--;
-                // Netherite: every ricochet grants extra flight distance
-                distanceLeft += DiscConfig.INSTANCE.ricochetDistanceBonus;
                 dir = dir.subtract(n.multiply(2.0 * dir.dotProduct(n))).normalize();
                 this.setVelocity(dir.multiply(speed));
             } else {
@@ -223,7 +221,7 @@ public class ThrownDiscEntity extends ProjectileEntity {
         if (phase == Phase.RETURNING) return;
         // nothing was hit on the way out: Thunder / Wind still go off where the disc turns around
         DiscType t = getDiscType();
-        if (!abilityFired && !t.requiresPlayerHit()) {
+        if (!abilityFired && !t.triggersOnCatch && t != DiscType.CAGE) {
             fireImpact(owner, w, s, null, pos());
         }
         phase = Phase.RETURNING;
@@ -272,8 +270,8 @@ public class ThrownDiscEntity extends ProjectileEntity {
 
     private void fireImpact(ServerPlayerEntity owner, ServerWorld w, MinecraftServer s, ServerPlayerEntity hitPlayer, Vec3d point) {
         DiscType t = getDiscType();
-        if (abilityFired) return;
-        if (t.requiresPlayerHit() && hitPlayer == null) return;
+        if (abilityFired || t.triggersOnCatch) return;
+        if (t == DiscType.CAGE && hitPlayer == null) return;
         abilityFired = Abilities.impact(t, owner, w, s, hitPlayer, point);
     }
 
@@ -285,10 +283,12 @@ public class ThrownDiscEntity extends ProjectileEntity {
         DiscType t = getDiscType();
         if (!creativeCopy) giveBack(owner);
 
-        if (!abilityFired && t.requiresPlayerHit()) {
-            // the disc never hit a player: refund the cooldown (a no-op while cooldowns are 0)
-            CooldownManager.reset(owner.getUuid(), t);
-            owner.getItemCooldownManager().set(discStack, 0);
+        if (!abilityFired) {
+            if (t.triggersOnCatch) {
+                abilityFired = Abilities.caught(t, owner, (ServerWorld) owner.getEntityWorld());
+            } else if (t == DiscType.CAGE) {
+                owner.sendMessage(Text.literal("Cage Disc missed.").formatted(Formatting.GRAY), true);
+            }
         }
         play(w, pos(), SoundEvents.BLOCK_BEACON_POWER_SELECT, 0.5f, 2.0f);
         LIVE.remove(this);

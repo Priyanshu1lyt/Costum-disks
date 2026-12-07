@@ -14,8 +14,6 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayList;
-
 public class AbilityDiscsClient implements ClientModInitializer {
     private static KeyBinding openMenu;
 
@@ -34,7 +32,7 @@ public class AbilityDiscsClient implements ClientModInitializer {
         });
 
         ClientPlayNetworking.registerGlobalReceiver(SyncPayload.ID, (payload, context) ->
-                ClientState.cooldowns = new ArrayList<>(payload.cooldowns()));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientState.cooldowns = ClientState.defaults());
+                ClientState.damage = payload.damage());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientState.damage = ClientState.DEFAULT_DAMAGE);
     }
 }

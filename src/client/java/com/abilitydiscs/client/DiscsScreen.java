@@ -8,7 +8,9 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 
-/** Read-only info menu: every disc with icon, ability, description and the server's real cooldown. */
+import java.util.Locale;
+
+/** Read-only info menu: every disc with icon, ability, description and the server's throw damage. */
 public class DiscsScreen extends Screen {
     private static final int ROW_H = 36;
 
@@ -31,6 +33,7 @@ public class DiscsScreen extends Screen {
         int x0 = (width - panelW) / 2;
         int top = 30;
         DiscType[] types = DiscType.values();
+        String dmg = String.format(Locale.ROOT, "%.1f", ClientState.damage);
 
         ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, 0xFFFFFFFF);
         ctx.fill(x0 - 4, top - 4, x0 + panelW + 4, top + types.length * ROW_H + 2, 0xB0101018);
@@ -48,7 +51,7 @@ public class DiscsScreen extends Screen {
             ctx.drawTextWithShadow(textRenderer, name, x0 + 32, y + 3, 0xFF000000 | t.color);
             ctx.drawTextWithShadow(textRenderer, Text.translatable(t.descKey()), x0 + 32, y + 14, 0xFFBBBBBB);
             ctx.drawTextWithShadow(textRenderer,
-                    Text.translatable("abilitydiscs.gui.cooldown", ClientState.cooldown(t)), x0 + 32, y + 24, 0xFF55FFFF);
+                    Text.translatable("abilitydiscs.gui.damage", dmg), x0 + 32, y + 24, 0xFF55FFFF);
         }
     }
 }

@@ -21,7 +21,7 @@
 
   "abilitydiscs.lore.use": "Right-click to throw",
   "abilitydiscs.gui.title": "Ability Discs",
-  "abilitydiscs.gui.cooldown": "Cooldown: %s s",
+  "abilitydiscs.gui.damage": "Throw damage: %s",
 
   "key.abilitydiscs.open_menu": "Open Ability Discs Menu",
   "key.category.abilitydiscs.main": "Ability Discs"

@@ -1,6 +1,7 @@
 package com.abilitydiscs;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -16,18 +17,12 @@ import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
+import java.util.Locale;
 
 public final class DiscCommands {
     private static final SuggestionProvider<ServerCommandSource> DISCS = (ctx, b) ->
             CommandSource.suggestMatching(Arrays.stream(DiscType.values()).map(t -> t.id), b);
-    private static final SuggestionProvider<ServerCommandSource> DISCS_AND_ALL = (ctx, b) -> {
-        List<String> l = new ArrayList<>(Arrays.stream(DiscType.values()).map(t -> t.id).toList());
-        l.add("all");
-        return CommandSource.suggestMatching(l, b);
-    };
 
     private DiscCommands() {}
 
@@ -47,10 +42,10 @@ public final class DiscCommands {
                 .then(CommandManager.literal("giveall")
                         .then(CommandManager.argument("player", EntityArgumentType.player())
                                 .executes(DiscCommands::giveAll)))
-                .then(CommandManager.literal("cooldown")
-                        .then(CommandManager.argument("player", EntityArgumentType.player())
-                                .then(CommandManager.argument("disc", StringArgumentType.word()).suggests(DISCS_AND_ALL)
-                                        .then(CommandManager.literal("reset").executes(DiscCommands::resetCooldown)))))
+                .then(CommandManager.literal("damage")
+                        .executes(DiscCommands::showDamage)
+                        .then(CommandManager.argument("amount", FloatArgumentType.floatArg(0.0f, 40.0f))
+                                .executes(DiscCommands::setDamage)))
                 .then(CommandManager.literal("reload").executes(DiscCommands::reload)));
     }
 
@@ -81,34 +76,35 @@ public final class DiscCommands {
         if (!p.getInventory().insertStack(st)) p.dropItem(st, false);
     }
 
-    private static int resetCooldown(CommandContext<ServerCommandSource> c) throws CommandSyntaxException {
-        ServerPlayerEntity target = EntityArgumentType.getPlayer(c, "player");
-        String name = StringArgumentType.getString(c, "disc");
-        DiscType only = null;
-        if (!name.equalsIgnoreCase("all")) {
-            only = DiscType.parse(name);
-            if (only == null) {
-                c.getSource().sendError(Text.literal("Unknown disc '" + name + "'. Valid: " + validNames() + ", all"));
-                return 0;
-            }
-        }
-        CooldownManager.reset(target.getUuid(), only);
-        for (DiscType t : DiscType.values()) {
-            if (only == null || only == t) target.getItemCooldownManager().set(new ItemStack(ModItems.get(t)), 0);
-        }
-        String what = only == null ? "all discs" : only.id;
-        c.getSource().sendFeedback(() -> Text.literal("Reset cooldown (" + what + ") for " + target.getName().getString()), true);
-        return 1;
+    private static String fmt(float v) { return String.format(Locale.ROOT, "%.1f", v); }
+
+    private static int showDamage(CommandContext<ServerCommandSource> c) {
+        float dmg = DiscConfig.INSTANCE.throwDamage;
+        c.getSource().sendFeedback(() -> Text.literal("Disc throw damage: " + fmt(dmg) + " (" + fmt(dmg / 2f) + " hearts)"), false);
+        return (int) dmg;
+    }
+
+    private static int setDamage(CommandContext<ServerCommandSource> c) {
+        float amount = FloatArgumentType.getFloat(c, "amount");
+        DiscConfig.INSTANCE.throwDamage = amount;
+        DiscConfig.save();
+        syncAll(c);
+        c.getSource().sendFeedback(() -> Text.literal("Disc throw damage set to " + fmt(amount) + " (" + fmt(amount / 2f) + " hearts)"), true);
+        return (int) amount;
     }
 
     private static int reload(CommandContext<ServerCommandSource> c) {
         DiscConfig.load();
+        syncAll(c);
+        c.getSource().sendFeedback(() -> Text.literal("Ability Discs config reloaded."), true);
+        return 1;
+    }
+
+    private static void syncAll(CommandContext<ServerCommandSource> c) {
         SyncPayload payload = SyncPayload.fromConfig();
         for (ServerPlayerEntity p : c.getSource().getServer().getPlayerManager().getPlayerList()) {
             ServerPlayNetworking.send(p, payload);
         }
-        c.getSource().sendFeedback(() -> Text.literal("Ability Discs config reloaded."), true);
-        return 1;
     }
 
     private static String validNames() {

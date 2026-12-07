@@ -9,8 +9,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.UUID;
-
 public class AbilityDiscsMod implements ModInitializer {
     public static final String MOD_ID = "abilitydiscs";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
@@ -28,10 +26,7 @@ public class AbilityDiscsMod implements ModInitializer {
             Scheduler.tick(now);
             ThunderManager.tick(server);
             CageManager.tick(now);
-            if (now % 6000 == 0) {
-                CooldownManager.prune(now);
-                ThrownDiscEntity.prune();
-            }
+            if (now % 6000 == 0) ThrownDiscEntity.prune();
         });
 
         // restore leftovers from a crash first, and put the world back on a clean stop
@@ -41,16 +36,13 @@ public class AbilityDiscsMod implements ModInitializer {
             CageManager.restoreAll(server);
             ThunderManager.clear();
             Scheduler.clear();
-            CooldownManager.clear();
         });
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 ServerPlayNetworking.send(handler.getPlayer(), SyncPayload.fromConfig()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            UUID id = handler.getPlayer().getUuid();
             ThrownDiscEntity.returnFor(handler.getPlayer());
-            ThunderManager.cancel(id);
-            CooldownManager.onDisconnect(id, server.getTicks());
+            ThunderManager.cancel(handler.getPlayer().getUuid());
         });
     }
 }
