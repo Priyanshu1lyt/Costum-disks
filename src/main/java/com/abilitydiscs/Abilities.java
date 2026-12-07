@@ -149,7 +149,7 @@ public final class Abilities {
             if (len < 0.01) { dx = p.getRotationVec(1.0F).x; dz = p.getRotationVec(1.0F).z; len = Math.max(0.01, Math.sqrt(dx * dx + dz * dz)); }
             double falloff = 1.0 - 0.5 * (Math.sqrt(e.squaredDistanceTo(p)) / range);
             e.setVelocity(dx / len * c.windStrength * falloff, c.windLift * (0.6 + 0.4 * falloff), dz / len * c.windStrength * falloff);
-            e.velocityModified = true;
+            e.addVelocity(0.0, 0.0, 0.0); // marks the velocity as changed so it syncs to clients
             if (e instanceof ServerPlayerEntity sp) sp.networkHandler.sendPacket(new EntityVelocityUpdateS2CPacket(sp));
         }
 
