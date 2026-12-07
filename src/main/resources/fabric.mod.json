@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "Ability Discs",
   "description": "Five server-authoritative ability discs: Thunder, Effect, Cage, Healing and Wind.",
-  "authors": ["Ability Discs"],
+  "authors": ["NotHeartYT"],
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
