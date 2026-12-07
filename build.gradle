@@ -27,7 +27,72 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
+// ---- Disc textures -----------------------------------------------------------------------------
+// The five disc textures are generated at build time from the Netherite Throwing Disc pixel art
+// (same shape and shading, tinted per ability), so no PNG files need to be committed.
+// Output: build/generated/disc_textures/assets/abilitydiscs/textures/item/<name>_disc.png
+def discTexDir = layout.buildDirectory.dir("generated/disc_textures")
+
+tasks.register('generateDiscTextures') {
+    def outRoot = discTexDir.get().asFile
+    outputs.dir(outRoot)
+    doLast {
+        def palette = [
+                a: [74, 41, 64], b: [35, 16, 18], c: [112, 103, 112],
+                d: [134, 123, 134], e: [79, 60, 62], f: [93, 86, 93]
+        ]
+        def rows = [
+                '................',
+                '.....aaaaaa.....',
+                '...bbccddddaa...',
+                '..bcdeefcccdda..',
+                '..bdceeefffcda..',
+                '.bcfccebbeffcda.',
+                '.bfefca..befcda.',
+                '.bfefa....bfcda.',
+                '.bfeea....befda.',
+                '.bfeeda..aeeeca.',
+                '.bceefdaacceeca.',
+                '..bceeeeffccda..',
+                '..bcceeeeefdca..',
+                '...bbccfffcbb...',
+                '.....bbbbbb.....',
+                '................'
+        ]
+        def accents = [
+                thunder: [255, 225, 60],
+                effect : [235, 70, 215],
+                cage   : [110, 60, 170],
+                healing: [80, 225, 110],
+                wind   : [170, 225, 255]
+        ]
+        def dir = new File(outRoot, 'assets/abilitydiscs/textures/item')
+        dir.mkdirs()
+        accents.each { name, acc ->
+            float[] t = java.awt.Color.RGBtoHSB(acc[0], acc[1], acc[2], null)
+            def img = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            for (int y = 0; y < 16; y++) {
+                char[] row = rows[y].toCharArray()
+                for (int x = 0; x < 16; x++) {
+                    String ch = String.valueOf(row[x])
+                    if (ch == '.') continue
+                    def c = palette[ch]
+                    float[] hsv = java.awt.Color.RGBtoHSB(c[0], c[1], c[2], null)
+                    float ns = Math.min(1.0f, hsv[1] * 0.3f + t[1] * 0.6f)
+                    float nv = Math.min(1.0f, hsv[2] * (0.85f + 0.3f * t[2]))
+                    img.setRGB(x, y, java.awt.Color.HSBtoRGB(t[0], ns, nv))
+                }
+            }
+            javax.imageio.ImageIO.write(img, 'png', new File(dir, name + '_disc.png'))
+        }
+    }
+}
+
+sourceSets.main.resources.srcDir(discTexDir)
+
 processResources {
+    dependsOn 'generateDiscTextures'
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
     inputs.property "version", project.version
     filesMatching("fabric.mod.json") {
         expand "version": inputs.properties.version
@@ -43,4 +108,9 @@ java {
     withSourcesJar()
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.named('sourcesJar') {
+    dependsOn 'generateDiscTextures'
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
