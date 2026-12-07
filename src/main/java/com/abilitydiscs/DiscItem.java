@@ -2,13 +2,16 @@ package com.abilitydiscs;
 
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 public class DiscItem extends Item {
@@ -22,9 +25,9 @@ public class DiscItem extends Item {
     public DiscType type() { return type; }
 
     /**
-     * Called only when no block consumed the click first, so chests/doors/etc. keep working normally.
-     * All checks run on the server thread, one click packet at a time, so rapid clicking or packet spam
-     * cannot start the ability twice: the cooldown is written in the same call that fires the ability.
+     * Right-click throws the disc. Called only when no block consumed the click first, so chests/doors/etc.
+     * keep working. The item leaves the hand in the same server call that starts the cooldown, so rapid
+     * clicking or packet spam cannot throw it twice.
      */
     @Override
     public ActionResult use(World world, PlayerEntity user, Hand hand) {
@@ -41,11 +44,22 @@ public class DiscItem extends Item {
             return ActionResult.FAIL;
         }
 
-        if (!Abilities.activate(type, sp, sw, server)) return ActionResult.FAIL;
-
+        ItemStack held = sp.getStackInHand(hand);
         int ticks = type.cooldownSeconds(DiscConfig.INSTANCE) * 20;
         CooldownManager.start(sp.getUuid(), type, now, ticks);
-        if (ticks > 0) sp.getItemCooldownManager().set(sp.getStackInHand(hand), ticks); // vanilla overlay
+        if (ticks > 0) sp.getItemCooldownManager().set(held, ticks); // vanilla overlay (set before the stack is emptied)
+
+        boolean creative = sp.isCreative();
+        ItemStack thrown = held.copyWithCount(1);
+        int homeSlot = hand == Hand.MAIN_HAND ? sp.getInventory().getSelectedSlot() : 40;
+        if (!creative) held.decrement(1);
+
+        Vec3d look = sp.getRotationVec(1.0F);
+        ThrownDiscEntity disc = new ThrownDiscEntity(ModEntities.THROWN_DISC, sw);
+        disc.setup(sp, type, thrown, homeSlot, creative, look);
+        sw.spawnEntity(disc);
+
+        ThrownDiscEntity.play(sw, new Vec3d(sp.getX(), sp.getEyeY(), sp.getZ()), SoundEvents.ENTITY_PHANTOM_SWOOP, 0.6f, 1.8f);
         return ActionResult.SUCCESS;
     }
 }

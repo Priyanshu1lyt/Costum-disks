@@ -20,11 +20,23 @@ public class DiscConfig {
     public int healingCooldownSeconds = 45;
     public int windCooldownSeconds = 35;
 
+    // throwing (all discs are thrown boomerang-style)
+    /** Blocks per tick while flying out (20 ticks = 1 second). */
+    public double throwSpeed = 1.1;
+    /** Total flight distance in blocks before the disc turns back. */
+    public double throwRange = 28.0;
+    /** How many times the disc bounces off blocks before returning. */
+    public int maxRicochets = 3;
+    /** Max speed of the returning disc (blocks per tick). */
+    public double returnSpeed = 1.4;
+    public double returnAcceleration = 0.12;
+    /** Damage dealt to every living entity the disc passes through (0 = no damage). */
+    public float throwDamage = 4.0f;
+
     // thunder
     public int thunderDurationSeconds = 4;
     public double thunderRadius = 7.0;
     public int thunderMaxStrikes = 12;
-    public double thunderTargetRange = 48.0;
 
     // effect
     public int effectDurationSeconds = 20;
@@ -33,7 +45,6 @@ public class DiscConfig {
     public int cageDurationSeconds = 10;
     /** Outer cube edge length (odd, 3-9). 5 = 3x3x3 interior. */
     public int cageSize = 5;
-    public double cageTargetRange = 32.0;
 
     // healing
     public float healingAmount = 8.0f;
@@ -75,15 +86,19 @@ public class DiscConfig {
         cageCooldownSeconds = clamp(cageCooldownSeconds, 0, 86400);
         healingCooldownSeconds = clamp(healingCooldownSeconds, 0, 86400);
         windCooldownSeconds = clamp(windCooldownSeconds, 0, 86400);
+        throwSpeed = Math.max(0.3, Math.min(3.0, throwSpeed));
+        throwRange = Math.max(4.0, Math.min(96.0, throwRange));
+        maxRicochets = clamp(maxRicochets, 0, 8);
+        returnSpeed = Math.max(0.3, Math.min(3.0, returnSpeed));
+        returnAcceleration = Math.max(0.01, Math.min(1.0, returnAcceleration));
+        throwDamage = Math.max(0f, Math.min(40f, throwDamage));
         thunderDurationSeconds = clamp(thunderDurationSeconds, 1, 30);
         thunderRadius = Math.max(2.0, Math.min(24.0, thunderRadius));
         thunderMaxStrikes = clamp(thunderMaxStrikes, 1, 40);
-        thunderTargetRange = Math.max(4.0, Math.min(128.0, thunderTargetRange));
         effectDurationSeconds = clamp(effectDurationSeconds, 1, 600);
         cageDurationSeconds = clamp(cageDurationSeconds, 1, 300);
         cageSize = clamp(cageSize, 3, 9);
         if (cageSize % 2 == 0) cageSize++;
-        cageTargetRange = Math.max(4.0, Math.min(128.0, cageTargetRange));
         healingAmount = Math.max(0f, Math.min(40f, healingAmount));
         windRange = Math.max(2.0, Math.min(24.0, windRange));
         windStrength = Math.max(0.0, Math.min(6.0, windStrength));

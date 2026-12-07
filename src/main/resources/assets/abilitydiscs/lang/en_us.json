@@ -5,19 +5,21 @@
   "item.abilitydiscs.healing_disc": "Healing Disc",
   "item.abilitydiscs.wind_disc": "Wind Disc",
 
+  "entity.abilitydiscs.thrown_disc": "Thrown Ability Disc",
+
   "abilitydiscs.ability.thunder_disc": "Thunder Storm",
   "abilitydiscs.ability.effect_disc": "Ultimate Effects",
   "abilitydiscs.ability.cage_disc": "Obsidian Prison",
   "abilitydiscs.ability.healing_disc": "Divine Recovery",
   "abilitydiscs.ability.wind_disc": "Wind Blast",
 
-  "abilitydiscs.desc.thunder_disc": "Call lightning on a target for 4 seconds.",
-  "abilitydiscs.desc.effect_disc": "Speed II, Jump Boost II and Invisibility.",
-  "abilitydiscs.desc.cage_disc": "Encase a player in obsidian for 10 seconds.",
-  "abilitydiscs.desc.healing_disc": "+4 hearts, Regeneration II, Absorption I.",
-  "abilitydiscs.desc.wind_disc": "Blast nearby entities into the air.",
+  "abilitydiscs.desc.thunder_disc": "Where it strikes, lightning rains for 4 seconds.",
+  "abilitydiscs.desc.effect_disc": "Catch it: Speed II, Jump Boost II, Invisibility.",
+  "abilitydiscs.desc.cage_disc": "Hit a player: obsidian prison for 10 seconds.",
+  "abilitydiscs.desc.healing_disc": "Catch it: +4 hearts, Regeneration II, Absorption I.",
+  "abilitydiscs.desc.wind_disc": "Where it strikes, a gust blasts everyone into the air.",
 
-  "abilitydiscs.lore.use": "Right-click to use",
+  "abilitydiscs.lore.use": "Right-click to throw",
   "abilitydiscs.gui.title": "Ability Discs",
   "abilitydiscs.gui.cooldown": "Cooldown: %s s",
 

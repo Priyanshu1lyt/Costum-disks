@@ -18,6 +18,7 @@ public class AbilityDiscsMod implements ModInitializer {
     @Override
     public void onInitialize() {
         DiscConfig.load();
+        ModEntities.register();
         ModItems.register();
         PayloadTypeRegistry.playS2C().register(SyncPayload.ID, SyncPayload.CODEC);
         DiscCommands.register();
@@ -27,12 +28,16 @@ public class AbilityDiscsMod implements ModInitializer {
             Scheduler.tick(now);
             ThunderManager.tick(server);
             CageManager.tick(now);
-            if (now % 6000 == 0) CooldownManager.prune(now);
+            if (now % 6000 == 0) {
+                CooldownManager.prune(now);
+                ThrownDiscEntity.prune();
+            }
         });
 
         // restore leftovers from a crash first, and put the world back on a clean stop
         ServerLifecycleEvents.SERVER_STARTED.register(CageManager::recover);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            ThrownDiscEntity.returnAll(); // discs in flight go back to their owners before players are saved
             CageManager.restoreAll(server);
             ThunderManager.clear();
             Scheduler.clear();
@@ -43,6 +48,7 @@ public class AbilityDiscsMod implements ModInitializer {
                 ServerPlayNetworking.send(handler.getPlayer(), SyncPayload.fromConfig()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             UUID id = handler.getPlayer().getUuid();
+            ThrownDiscEntity.returnFor(handler.getPlayer());
             ThunderManager.cancel(id);
             CooldownManager.onDisconnect(id, server.getTicks());
         });

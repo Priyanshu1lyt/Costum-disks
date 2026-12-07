@@ -22,17 +22,30 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
 
-/** All ability logic. Runs only on the logical server. Each method returns true if the ability fired. */
+/**
+ * All ability logic. Runs only on the logical server.
+ * impact(): called when a thrown disc hits something (Thunder, Cage, Wind).
+ * caught(): called when the owner catches the returning disc (Effect, Healing).
+ * Each method returns true if the ability fired.
+ */
 public final class Abilities {
     private Abilities() {}
 
-    public static boolean activate(DiscType t, ServerPlayerEntity p, ServerWorld w, MinecraftServer s) {
+    public static boolean impact(DiscType t, ServerPlayerEntity p, ServerWorld w, MinecraftServer s,
+                                 ServerPlayerEntity hitPlayer, Vec3d point) {
         return switch (t) {
-            case THUNDER -> thunder(p, w, s);
+            case THUNDER -> thunder(p, w, s, hitPlayer, point);
+            case CAGE -> cage(p, s, hitPlayer);
+            case WIND -> wind(p, w, s, point);
+            default -> false;
+        };
+    }
+
+    public static boolean caught(DiscType t, ServerPlayerEntity p, ServerWorld w) {
+        return switch (t) {
             case EFFECT -> effect(p, w);
-            case CAGE -> cage(p, w, s);
             case HEALING -> healing(p, w);
-            case WIND -> wind(p, w, s);
+            default -> false;
         };
     }
 
@@ -56,27 +69,20 @@ public final class Abilities {
         w.spawnParticles(type, x, y, z, n, dx, dy, dz, speed);
     }
 
-    // ---- 1. THUNDER -------------------------------------------------------------------------------
-    private static boolean thunder(ServerPlayerEntity p, ServerWorld w, MinecraftServer s) {
-        DiscConfig c = DiscConfig.INSTANCE;
-        Targeting.Hit h = Targeting.raycast(p, c.thunderTargetRange);
-        ServerPlayerEntity tp = h.player();
-        if (tp != null && !c.affectOtherPlayers) { fail(p, "Targeting other players is disabled on this server."); return false; }
-        if (tp == null && h.point() == null) { fail(p, "Look at a player or a block within " + (int) c.thunderTargetRange + " blocks."); return false; }
-
-        Vec3d center = tp != null ? Targeting.pos(tp) : h.point();
+    // ---- 1. THUNDER (on impact) --------------------------------------------------------------------
+    private static boolean thunder(ServerPlayerEntity p, ServerWorld w, MinecraftServer s, ServerPlayerEntity tp, Vec3d point) {
+        Vec3d center = tp != null ? Targeting.pos(tp) : point;
         ServerWorld tw = tp != null ? (ServerWorld) tp.getEntityWorld() : w;
         if (blocked(p, tw, BlockPos.ofFloored(center))) { fail(p, "That area is protected."); return false; }
 
         ThunderManager.start(p, tp, center, tw, s.getTicks());
-        sound(w, p.getX(), p.getY(), p.getZ(), SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 1.0f, 1.2f);
         sound(tw, center.x, center.y, center.z, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 2.0f, 0.9f);
-        particles(w, ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1.0, p.getZ(), 40, 0.5, 0.8, 0.5, 0.3);
+        particles(tw, ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 1.0, center.z, 40, 0.5, 0.8, 0.5, 0.3);
         ok(p, "Thunder Storm!", Formatting.YELLOW);
         return true;
     }
 
-    // ---- 2. EFFECT --------------------------------------------------------------------------------
+    // ---- 2. EFFECT (on catch) ----------------------------------------------------------------------
     private static boolean effect(ServerPlayerEntity p, ServerWorld w) {
         int ticks = DiscConfig.INSTANCE.effectDurationSeconds * 20;
         apply(p, StatusEffects.SPEED, ticks, 1);
@@ -95,13 +101,10 @@ public final class Abilities {
         p.addStatusEffect(new StatusEffectInstance(e, ticks, amp, false, true, true));
     }
 
-    // ---- 3. CAGE ----------------------------------------------------------------------------------
-    private static boolean cage(ServerPlayerEntity p, ServerWorld w, MinecraftServer s) {
+    // ---- 3. CAGE (on player hit) -------------------------------------------------------------------
+    private static boolean cage(ServerPlayerEntity p, MinecraftServer s, ServerPlayerEntity tp) {
         DiscConfig c = DiscConfig.INSTANCE;
-        if (!c.affectOtherPlayers) { fail(p, "Targeting other players is disabled on this server."); return false; }
-        Targeting.Hit h = Targeting.raycast(p, c.cageTargetRange);
-        ServerPlayerEntity tp = h.player();
-        if (tp == null) { fail(p, "Look directly at a player within " + (int) c.cageTargetRange + " blocks."); return false; }
+        if (tp == null || !c.affectOtherPlayers) return false;
 
         ServerWorld tw = (ServerWorld) tp.getEntityWorld();
         String err = CageManager.create(p, tp, tw, s);
@@ -115,7 +118,7 @@ public final class Abilities {
         return true;
     }
 
-    // ---- 4. HEALING -------------------------------------------------------------------------------
+    // ---- 4. HEALING (on catch) ---------------------------------------------------------------------
     private static boolean healing(ServerPlayerEntity p, ServerWorld w) {
         p.heal(DiscConfig.INSTANCE.healingAmount);
         p.removeStatusEffect(StatusEffects.REGENERATION);
@@ -130,16 +133,16 @@ public final class Abilities {
         return true;
     }
 
-    // ---- 5. WIND ----------------------------------------------------------------------------------
-    private static boolean wind(ServerPlayerEntity p, ServerWorld w, MinecraftServer s) {
+    // ---- 5. WIND (on impact, centred on the disc) --------------------------------------------------
+    private static boolean wind(ServerPlayerEntity p, ServerWorld w, MinecraftServer s, Vec3d point) {
         DiscConfig c = DiscConfig.INSTANCE;
         double range = c.windRange;
-        double cx = p.getX(), cy = p.getY(), cz = p.getZ();
+        final double cx = point.x, cy = point.y, cz = point.z;
 
         Box box = new Box(cx - range, cy - range, cz - range, cx + range, cy + range, cz + range);
         List<LivingEntity> list = w.getEntitiesByClass(LivingEntity.class, box, e ->
                 e != p && e.isAlive() && !e.isSpectator()
-                        && e.squaredDistanceTo(p) <= range * range
+                        && e.squaredDistanceTo(cx, cy, cz) <= range * range
                         && (!(e instanceof PlayerEntity) || c.affectOtherPlayers));
 
         for (LivingEntity e : list) {
@@ -147,7 +150,7 @@ public final class Abilities {
             double dx = e.getX() - cx, dz = e.getZ() - cz;
             double len = Math.sqrt(dx * dx + dz * dz);
             if (len < 0.01) { dx = p.getRotationVec(1.0F).x; dz = p.getRotationVec(1.0F).z; len = Math.max(0.01, Math.sqrt(dx * dx + dz * dz)); }
-            double falloff = 1.0 - 0.5 * (Math.sqrt(e.squaredDistanceTo(p)) / range);
+            double falloff = 1.0 - 0.5 * (Math.sqrt(e.squaredDistanceTo(cx, cy, cz)) / range);
             e.setVelocity(dx / len * c.windStrength * falloff, c.windLift * (0.6 + 0.4 * falloff), dz / len * c.windStrength * falloff);
             e.addVelocity(0.0, 0.0, 0.0); // marks the velocity as changed so it syncs to clients
             if (e instanceof ServerPlayerEntity sp) sp.networkHandler.sendPacket(new EntityVelocityUpdateS2CPacket(sp));
